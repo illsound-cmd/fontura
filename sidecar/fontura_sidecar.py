@@ -211,19 +211,6 @@ def _convert_cff_to_ttf(font: Any) -> Any:
     if "glyf" in font:
         return font
 
-    if "CFF " in font:
-        try:
-            from fontTools.cu2qu.otf import otf_to_ttf
-
-            converted = otf_to_ttf(font)
-            if converted is not None:
-                font = converted
-            if "glyf" in font and "CFF " not in font:
-                font.flavor = None
-                return font
-        except (NotImplementedError, KeyError, AssertionError, ValueError):
-            pass
-
     return _convert_cff_to_ttf_manual(font)
 
 
@@ -262,7 +249,7 @@ def _convert_ttf_to_otf(font: Any) -> Any:
         if gname in glyph_set:
             rec_pen = DecomposingRecordingPen(glyph_set)
             glyph_set[gname].draw(rec_pen)
-            qu_pen = Qu2CuPen(t2_pen, max_err=1.0, reverse_direction=is_glyf)
+            qu_pen = Qu2CuPen(t2_pen, max_err=1.0, all_cubic=True, reverse_direction=is_glyf)
             rec_pen.replay(qu_pen)
         charstrings[gname] = t2_pen.getCharString()
 
@@ -595,13 +582,26 @@ def cmd_inject_svg(args: argparse.Namespace) -> int:
         elif "CFF " in font:
             cff_top = font["CFF "].cff.topDictIndex[0]
             t2_pen = T2CharStringPen(advance_width, None)
-            qu_pen = Qu2CuPen(t2_pen, max_err=1.0)
+            qu_pen = Qu2CuPen(t2_pen, max_err=1.0, all_cubic=True)
             svg_obj.draw(TransformPen(qu_pen, matrix))
             cs = t2_pen.getCharString()
             cs.private = cff_top.Private
-            if is_new_glyph and glyph_name not in cff_top.charset:
-                cff_top.charset.append(glyph_name)
-            cff_top.CharStrings[glyph_name] = cs
+            char_strings = cff_top.CharStrings
+            if getattr(char_strings, "charStringsAreIndexed", False):
+                if glyph_name in char_strings.charStrings:
+                    idx = char_strings.charStrings[glyph_name]
+                    char_strings.charStringsIndex[idx] = cs
+                else:
+                    if glyph_name not in cff_top.charset:
+                        cff_top.charset.append(glyph_name)
+                    cs_index = char_strings.charStringsIndex
+                    idx = len(cs_index)
+                    cs_index.append(cs)
+                    char_strings.charStrings[glyph_name] = idx
+            else:
+                if glyph_name not in cff_top.charset:
+                    cff_top.charset.append(glyph_name)
+                char_strings[glyph_name] = cs
         else:
             return emit_json({"ok": False, "error": "Font has neither glyf nor CFF outline table"}, 1)
 
