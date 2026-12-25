@@ -119,7 +119,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\fontura_fixtures" | Out-Null
           $env:FONTURA_FIXTURE_DIR = "$env:RUNNER_TEMP\fontura_fixtures"
-          pytest sidecar/tests/test_sidecar.py -v
+          pytest sidecar/tests/test_sidecar.py -v --tb=short 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\pytest.log"
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $tail = (Get-Content "$env:RUNNER_TEMP\pytest.log" -Tail 60) -join " | "
+            Write-Host "::error title=pytest_failed::$($tail.Replace('%','%25'))"
+            exit $code
+          }
 
       - name: Build standalone fontura-sidecar executable via PyInstaller
         if: steps.check_sidecar.outputs.exists == 'true'
