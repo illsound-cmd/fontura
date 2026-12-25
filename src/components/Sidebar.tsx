@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   Columns2,
+  Download,
   FlaskConical,
   Folder,
   FolderOpen,
@@ -72,6 +73,7 @@ interface SidebarProps {
   onRescanFolders: (folderId?: string | null) => void;
   onCreateCollection: (name: string) => Promise<void>;
   onDeleteCollection: (collectionId: string) => Promise<void>;
+  onExportCollectionZip: (collection: CollectionRecord) => void;
   onCreateSandbox: (name: string) => Promise<void>;
 }
 
@@ -184,6 +186,7 @@ export function Sidebar({
   onRescanFolders,
   onCreateCollection,
   onDeleteCollection,
+  onExportCollectionZip,
   onCreateSandbox,
 }: SidebarProps) {
   const [categoriesOpen, setCategoriesOpen] = useState(true);
@@ -577,6 +580,18 @@ export function Sidebar({
                     <span className="ml-auto font-mono text-[10px] tabular-nums opacity-65">
                       {col.fontCount}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onExportCollectionZip(col);
+                    }}
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm opacity-0 transition-opacity hover:opacity-100 group-hover:opacity-60"
+                    title={`Export "${col.name}" as ZIP`}
+                    aria-label={`Export collection ${col.name} as ZIP`}
+                  >
+                    <Download className="h-3 w-3" />
                   </button>
                   <button
                     type="button"

@@ -2,6 +2,7 @@ pub mod core;
 pub mod db;
 pub mod ipc_types;
 pub mod parser;
+pub mod sidecar;
 
 use crate::core::clean_slate::execute_clean_slate;
 use crate::core::sandbox::{
@@ -17,17 +18,26 @@ use crate::core::AppState;
 use crate::db::queries::compute_font_id;
 use crate::db::Database;
 use crate::ipc_types::{
-    ActivationBatchResult, AppSettings, CleanSlateResult, CollectionRecord, FontActionError,
-    FontFilterQuery, FontRecord, GlyphPage, LibraryStats, SandboxCommitResult, SandboxSession,
-    ScanReport, WatchedFolderNode,
+    ActivationBatchResult, AppSettings, CleanSlateResult, CollectionRecord, ConvertRequest,
+    ConvertResult, FontActionError, FontFilterQuery, FontRecord, GlyphPage, GoogleFontEntry,
+    LibraryStats, OnnxClassifyResult, SandboxCommitResult, SandboxSession, ScanReport,
+    SvgInjectRequest, SvgInjectResult, WatchedFolderNode, ZipExportRequest, ZipExportResult,
 };
 use crate::parser::{extract_glyph_page, scan_directory};
+use crate::sidecar::converter::convert_fonts as sidecar_convert_fonts;
+use crate::sidecar::google_fonts::{
+    fetch_google_fonts_catalog as sidecar_fetch_google_fonts_catalog, google_fonts_cache_dir,
+    install_google_font as sidecar_install_google_font,
+};
+use crate::sidecar::onnx::classify_font_visual as sidecar_classify_font_visual;
+use crate::sidecar::svg_injector::inject_svg_glyph as sidecar_inject_svg_glyph;
+use crate::sidecar::zip_export::export_collection_zip as sidecar_export_collection_zip;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use tauri::http::{Method, Response as HttpResponse, StatusCode};
 use tauri::ipc::Response as IpcResponse;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
@@ -561,6 +571,77 @@ async fn update_settings(
     run_blocking(move || db.update_settings(&settings)).await
 }
 
+// ============================================================================
+// Phase 2 — Sidecar Tools & Power Utilities Commands
+// ============================================================================
+
+#[tauri::command]
+async fn convert_fonts(
+    state: State<'_, AppState>,
+    request: ConvertRequest,
+) -> Result<ConvertResult, String> {
+    let db = Arc::clone(&state.db);
+    run_blocking(move || sidecar_convert_fonts(&db, request)).await
+}
+
+#[tauri::command]
+async fn inject_svg_glyph(
+    state: State<'_, AppState>,
+    request: SvgInjectRequest,
+) -> Result<SvgInjectResult, String> {
+    let db = Arc::clone(&state.db);
+    run_blocking(move || sidecar_inject_svg_glyph(&db, request)).await
+}
+
+#[tauri::command]
+async fn fetch_google_fonts_catalog(
+    app_handle: AppHandle,
+    search: Option<String>,
+    subset: Option<String>,
+    category: Option<String>,
+) -> Result<Vec<GoogleFontEntry>, String> {
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
+    let cache_dir = google_fonts_cache_dir(&app_data_dir);
+    sidecar_fetch_google_fonts_catalog(cache_dir, search, subset, category).await
+}
+
+#[tauri::command]
+async fn install_google_font(
+    app_handle: AppHandle,
+    state: State<'_, AppState>,
+    family: String,
+    activate_now: bool,
+) -> Result<Vec<FontRecord>, String> {
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
+    let db = Arc::clone(&state.db);
+    let font_manager = Arc::clone(&state.font_manager);
+    sidecar_install_google_font(app_data_dir, db, font_manager, family, activate_now).await
+}
+
+#[tauri::command]
+async fn export_collection_zip(
+    state: State<'_, AppState>,
+    request: ZipExportRequest,
+) -> Result<ZipExportResult, String> {
+    let db = Arc::clone(&state.db);
+    run_blocking(move || sidecar_export_collection_zip(&db, request)).await
+}
+
+#[tauri::command]
+async fn classify_font_visual(
+    state: State<'_, AppState>,
+    font_id: String,
+) -> Result<OnnxClassifyResult, String> {
+    let db = Arc::clone(&state.db);
+    run_blocking(move || sidecar_classify_font_visual(&db, &font_id)).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
@@ -741,6 +822,12 @@ pub fn run() {
             discard_sandbox_session,
             get_settings,
             update_settings,
+            convert_fonts,
+            inject_svg_glyph,
+            fetch_google_fonts_catalog,
+            install_google_font,
+            export_collection_zip,
+            classify_font_visual,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fontura");

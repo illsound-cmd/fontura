@@ -43,6 +43,16 @@ jobs:
       - name: Gate 1 — Frontend TypeScript & Vite build
         run: npm run build
 
+      - name: Ensure externalBin placeholder exists for cargo check/test
+        shell: pwsh
+        run: |
+          if ((Get-Content "src-tauri/tauri.conf.json" -Raw) -match "externalBin") {
+            New-Item -ItemType Directory -Force -Path "src-tauri/binaries" | Out-Null
+            if (-not (Test-Path "src-tauri/binaries/fontura-sidecar-x86_64-pc-windows-msvc.exe")) {
+              New-Item -ItemType File -Path "src-tauri/binaries/fontura-sidecar-x86_64-pc-windows-msvc.exe" | Out-Null
+            }
+          }
+
       - name: Gate 1 — Rust cargo check
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
@@ -111,23 +121,23 @@ jobs:
           $env:FONTURA_FIXTURE_DIR = "$env:RUNNER_TEMP\fontura_fixtures"
           pytest sidecar/tests/test_sidecar.py -v
 
+      - name: Build standalone fontura-sidecar executable via PyInstaller
+        if: steps.check_sidecar.outputs.exists == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/binaries" | Out-Null
+          pyinstaller --onefile --console --name fontura-sidecar-x86_64-pc-windows-msvc --collect-submodules fontTools --hidden-import brotli --hidden-import PIL --distpath src-tauri/binaries sidecar/fontura_sidecar.py
+          & "src-tauri/binaries/fontura-sidecar-x86_64-pc-windows-msvc.exe" ping | Out-File -Encoding utf8 "$env:RUNNER_TEMP\sidecar_ping.json"
+          Get-Content "$env:RUNNER_TEMP\sidecar_ping.json"
+          $ping = Get-Content "$env:RUNNER_TEMP\sidecar_ping.json" | ConvertFrom-Json
+          if (-not $ping.ok) { throw "Sidecar ping failed!" }
+
       - name: Gate 2 — Rust tests with RU/UA/HEB/YID cmap fixtures & ZIP export
         if: steps.check_sidecar.outputs.exists == 'true'
         shell: pwsh
         run: |
           $env:FONTURA_FIXTURE_DIR = "$env:RUNNER_TEMP\fontura_fixtures"
           cargo test --manifest-path src-tauri/Cargo.toml -- --nocapture
-
-      - name: Build standalone fontura-sidecar executable via PyInstaller
-        if: steps.check_sidecar.outputs.exists == 'true'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path "src-tauri/binaries" | Out-Null
-          pyinstaller --onefile --noconsole --name fontura-sidecar-x86_64-pc-windows-msvc --collect-submodules fontTools --hidden-import brotli --hidden-import PIL --distpath src-tauri/binaries sidecar/fontura_sidecar.py
-          & "src-tauri/binaries/fontura-sidecar-x86_64-pc-windows-msvc.exe" ping | Out-File -Encoding utf8 "$env:RUNNER_TEMP\sidecar_ping.json"
-          Get-Content "$env:RUNNER_TEMP\sidecar_ping.json"
-          $ping = Get-Content "$env:RUNNER_TEMP\sidecar_ping.json" | ConvertFrom-Json
-          if (-not $ping.ok) { throw "Sidecar ping failed!" }
 
       - name: Install frontend dependencies
         if: steps.check_sidecar.outputs.exists == 'true'

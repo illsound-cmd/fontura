@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/plugin-dialog";
-import { Columns2, Pin, Wrench, X } from "lucide-react";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { api } from "./lib/ipc";
 import { clearFontLoaderFailures } from "./lib/fontLoader";
+import { formatBytes, getErrorMessage, slugifyName } from "./lib/typography";
+import { FontInspectorDrawer } from "./components/FontInspectorDrawer";
 import { FontList } from "./components/FontList";
+import { PairingView } from "./components/PairingView";
 import { SandboxBanner } from "./components/SandboxBanner";
 import { SettingsView } from "./components/SettingsView";
 import {
-  formatCategoryLabel,
   Sidebar,
   type LibrarySelection,
   type NavTab,
 } from "./components/Sidebar";
 import { ToastStack, type ToastItem, type ToastTone } from "./components/Toast";
+import { ToolsView } from "./components/ToolsView";
 import { SCRIPT_PRESETS, TopControlBar } from "./components/TopControlBar";
 import type {
   AppSettings,
@@ -45,18 +47,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: "dark",
 };
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function getErrorMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  if (typeof err === "string") return err;
-  return "Unexpected error";
-}
-
 function buildFilterQuery(
   selection: LibrarySelection,
   searchQuery: string
@@ -87,213 +77,6 @@ function buildFilterQuery(
   return query;
 }
 
-interface Phase2PlaceholderProps {
-  title: string;
-  description: string;
-  icon: JSX.Element;
-}
-
-function Phase2Placeholder({
-  title,
-  description,
-  icon,
-}: Phase2PlaceholderProps) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-canvas px-6 text-center">
-      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-panel text-muted">
-        {icon}
-      </div>
-      <div className="mb-1.5 rounded-sm border border-border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-dim">
-        Phase 2
-      </div>
-      <h2 className="mb-2 text-lg font-light tracking-tight text-ink">
-        {title}
-      </h2>
-      <p className="max-w-sm text-xs leading-relaxed text-muted">
-        {description}
-      </p>
-    </div>
-  );
-}
-
-interface InspectorStubDrawerProps {
-  font: FontRecord;
-  onClose: () => void;
-  onToggleActive: (font: FontRecord) => void;
-  onTogglePin: (font: FontRecord) => void;
-}
-
-function InspectorStubDrawer({
-  font,
-  onClose,
-  onToggleActive,
-  onTogglePin,
-}: InspectorStubDrawerProps) {
-  const scripts: string[] = [];
-  if (font.supportsLatin) scripts.push("LAT");
-  if (font.supportsRu) scripts.push("RU");
-  if (font.supportsUa) scripts.push("UA");
-  if (font.supportsHeb) scripts.push("HEB");
-  if (font.hasNiqqud) scripts.push("NIQ");
-  if (font.supportsYid) scripts.push("YID");
-
-  const metaRows: { label: string; value: string }[] = [
-    { label: "Full Name", value: font.fullName },
-    { label: "PostScript", value: font.postscriptName },
-    { label: "Category", value: formatCategoryLabel(font.category) },
-    {
-      label: "Classification",
-      value: `Tier ${font.classificationTier} (${Math.round(font.classificationConfidence * 100)}%)`,
-    },
-    { label: "Weight / Width", value: `${font.weight} / ${font.width}` },
-    { label: "Glyph Count", value: font.glyphCount.toLocaleString() },
-    { label: "Face Index", value: String(font.faceIndex) },
-    { label: "File Size", value: formatBytes(font.fileSize) },
-    { label: "Source", value: font.source },
-  ];
-
-  return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-panel">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-        <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted">
-          Inspector
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex h-6 w-6 items-center justify-center rounded-sm text-dim transition-colors hover:bg-hover hover:text-ink"
-          aria-label="Close inspector"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
-        <div>
-          <h3 className="text-base font-medium leading-tight text-ink">
-            {font.familyName}
-          </h3>
-          <div className="mt-0.5 text-xs text-muted">{font.subfamilyName}</div>
-
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onToggleActive(font)}
-              className={`h-7 flex-1 rounded-sm border text-[11px] font-medium transition-colors ${
-                font.isActive
-                  ? "btn-inverted border-transparent"
-                  : "border-border bg-surface text-ink hover:bg-hover"
-              }`}
-            >
-              {font.isActive ? "Active" : "Activate"}
-            </button>
-            <button
-              type="button"
-              onClick={() => onTogglePin(font)}
-              className={`flex h-7 items-center gap-1.5 rounded-sm border px-3 text-[11px] transition-colors ${
-                font.isPinned
-                  ? "btn-inverted border-transparent font-medium"
-                  : "border-border bg-surface text-muted hover:bg-hover hover:text-ink"
-              }`}
-            >
-              <Pin className="h-3 w-3" />
-              <span>{font.isPinned ? "Pinned" : "Pin"}</span>
-            </button>
-          </div>
-        </div>
-
-        <section className="space-y-2 border-t border-border pt-4">
-          {metaRows.map((row) => (
-            <div
-              key={row.label}
-              className="flex items-start justify-between gap-3 text-[11px]"
-            >
-              <span className="shrink-0 text-dim">{row.label}</span>
-              <span className="break-all text-right font-mono text-ink">
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </section>
-
-        {scripts.length > 0 && (
-          <section className="border-t border-border pt-4">
-            <div className="mb-2 text-[9px] font-medium uppercase tracking-[0.16em] text-dim">
-              Scripts (cmap-verified)
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {scripts.map((code) => (
-                <span
-                  key={code}
-                  className="rounded-sm border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink"
-                >
-                  {code}
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {font.variableAxes.length > 0 && (
-          <section className="border-t border-border pt-4">
-            <div className="mb-2 text-[9px] font-medium uppercase tracking-[0.16em] text-dim">
-              Variable Axes
-            </div>
-            <div className="space-y-1.5">
-              {font.variableAxes.map((axis) => (
-                <div
-                  key={axis.tag}
-                  className="flex items-center justify-between text-[11px]"
-                >
-                  <span className="text-muted">
-                    <code className="mr-1.5 font-mono text-ink">{axis.tag}</code>
-                    {axis.name}
-                  </span>
-                  <span className="font-mono text-[10px] tabular-nums text-dim">
-                    {axis.minValue}–{axis.maxValue}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {font.opentypeFeatures.length > 0 && (
-          <section className="border-t border-border pt-4">
-            <div className="mb-2 text-[9px] font-medium uppercase tracking-[0.16em] text-dim">
-              OpenType Features
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {font.opentypeFeatures.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-[2px] border border-border px-1.5 py-px font-mono text-[10px] text-muted"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section className="border-t border-border pt-4">
-          <div className="mb-1.5 text-[9px] font-medium uppercase tracking-[0.16em] text-dim">
-            File Path
-          </div>
-          <div className="break-all rounded-sm border border-border bg-surface p-2 font-mono text-[10px] leading-relaxed text-muted">
-            {font.filePath}
-          </div>
-        </section>
-
-        <div className="rounded-sm border border-dashed border-border px-3 py-2 text-[10px] leading-relaxed text-dim">
-          Phase 1 Inspector stub — full glyph map, variable axis playground, and
-          ONNX visual classification arrive in Phase 2.
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("library");
   const [selection, setSelection] = useState<LibrarySelection>({
@@ -307,6 +90,7 @@ export default function App() {
   const [lineHeight, setLineHeight] = useState(1.25);
 
   const [fonts, setFonts] = useState<FontRecord[]>([]);
+  const [allFonts, setAllFonts] = useState<FontRecord[]>([]);
   const [stats, setStats] = useState<LibraryStats>(EMPTY_STATS);
   const [watchedFolders, setWatchedFolders] = useState<WatchedFolderNode[]>([]);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
@@ -319,10 +103,13 @@ export default function App() {
   const [sandboxBusy, setSandboxBusy] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [inspectedFontId, setInspectedFontId] = useState<string | null>(null);
+  const [inspectedFontCache, setInspectedFontCache] =
+    useState<FontRecord | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const toastSeqRef = useRef(0);
   const querySeqRef = useRef(0);
+  const allFontsSeqRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const theme: "dark" | "light" =
@@ -369,14 +156,33 @@ export default function App() {
     }
   }, [pushToast]);
 
+  const refreshAllFonts = useCallback(async () => {
+    const seq = ++allFontsSeqRef.current;
+    try {
+      const result = await api.queryFonts({});
+      if (seq === allFontsSeqRef.current) {
+        setAllFonts(result);
+      }
+    } catch {
+      // Non-fatal fallback; library query errors are surfaced via refreshFonts
+    }
+  }, []);
+
   const refreshFonts = useCallback(
     async (sel: LibrarySelection, search: string) => {
       const seq = ++querySeqRef.current;
+      const isUnfiltered =
+        sel.kind === "smart" &&
+        sel.key === "all" &&
+        search.trim().length === 0;
       setLoadingFonts(true);
       try {
         const result = await api.queryFonts(buildFilterQuery(sel, search));
         if (seq === querySeqRef.current) {
           setFonts(result);
+          if (isUnfiltered) {
+            setAllFonts(result);
+          }
         }
       } catch (err) {
         if (seq === querySeqRef.current) {
@@ -416,6 +222,13 @@ export default function App() {
     void refreshFonts(selection, searchQuery);
   }, [selection, searchQuery, refreshFonts]);
 
+  // Ensure Pairing and Tools views always see the full live SQLite library
+  useEffect(() => {
+    if (activeTab === "pairing" || activeTab === "tools") {
+      void refreshAllFonts();
+    }
+  }, [activeTab, refreshAllFonts]);
+
   // Listen for background notify watcher updates
   useEffect(() => {
     let disposed = false;
@@ -425,6 +238,7 @@ export default function App() {
       clearFontLoaderFailures();
       void refreshMeta();
       void refreshFonts(selection, searchQuery);
+      void refreshAllFonts();
     })
       .then((fn) => {
         if (disposed) fn();
@@ -438,7 +252,7 @@ export default function App() {
       disposed = true;
       if (unlistenFn) unlistenFn();
     };
-  }, [refreshMeta, refreshFonts, selection, searchQuery]);
+  }, [refreshMeta, refreshFonts, refreshAllFonts, selection, searchQuery]);
 
   // Global Ctrl/Cmd+K search shortcut & Escape to close inspector
   useEffect(() => {
@@ -465,8 +279,12 @@ export default function App() {
 
   const inspectedFont = useMemo(() => {
     if (!inspectedFontId) return null;
-    return fonts.find((f) => f.id === inspectedFontId) ?? null;
-  }, [fonts, inspectedFontId]);
+    return (
+      fonts.find((f) => f.id === inspectedFontId) ??
+      allFonts.find((f) => f.id === inspectedFontId) ??
+      (inspectedFontCache?.id === inspectedFontId ? inspectedFontCache : null)
+    );
+  }, [fonts, allFonts, inspectedFontId, inspectedFontCache]);
 
   const isFiltered = useMemo(() => {
     if (searchQuery.trim().length > 0) return true;
@@ -605,25 +423,91 @@ export default function App() {
             `Activation error: ${res.failed[0].message}`,
             "error"
           );
+        } else {
+          setInspectedFontCache((prev) =>
+            prev?.id === font.id ? { ...prev, isActive: target } : prev
+          );
         }
-        await Promise.all([refreshMeta(), refreshFonts(selection, searchQuery)]);
+        await Promise.all([
+          refreshMeta(),
+          refreshFonts(selection, searchQuery),
+          refreshAllFonts(),
+        ]);
       } catch (err) {
         pushToast(`Activation failed: ${getErrorMessage(err)}`, "error");
       }
     },
-    [pushToast, refreshMeta, refreshFonts, selection, searchQuery]
+    [pushToast, refreshMeta, refreshFonts, refreshAllFonts, selection, searchQuery]
   );
 
   const handleTogglePin = useCallback(
     async (font: FontRecord) => {
+      const target = !font.isPinned;
       try {
-        await api.setFontPinned(font.id, !font.isPinned);
-        await Promise.all([refreshMeta(), refreshFonts(selection, searchQuery)]);
+        await api.setFontPinned(font.id, target);
+        setInspectedFontCache((prev) =>
+          prev?.id === font.id ? { ...prev, isPinned: target } : prev
+        );
+        await Promise.all([
+          refreshMeta(),
+          refreshFonts(selection, searchQuery),
+          refreshAllFonts(),
+        ]);
       } catch (err) {
         pushToast(`Pin update failed: ${getErrorMessage(err)}`, "error");
       }
     },
-    [pushToast, refreshMeta, refreshFonts, selection, searchQuery]
+    [pushToast, refreshMeta, refreshFonts, refreshAllFonts, selection, searchQuery]
+  );
+
+  const handleFontUpdated = useCallback(
+    (updated: FontRecord) => {
+      setFonts((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setAllFonts((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setInspectedFontCache((prev) =>
+        prev?.id === updated.id ? updated : prev
+      );
+      void refreshMeta();
+    },
+    [refreshMeta]
+  );
+
+  const handleLibraryMutated = useCallback(async () => {
+    clearFontLoaderFailures();
+    await Promise.all([
+      refreshMeta(),
+      refreshFonts(selection, searchQuery),
+      refreshAllFonts(),
+    ]);
+  }, [refreshMeta, refreshFonts, refreshAllFonts, selection, searchQuery]);
+
+  const handleExportCollectionZip = useCallback(
+    async (collection: CollectionRecord) => {
+      try {
+        const selected = await save({
+          title: `Export "${collection.name}" as ZIP`,
+          defaultPath: `${slugifyName(collection.name)}.zip`,
+          filters: [{ name: "ZIP Archive", extensions: ["zip"] }],
+        });
+        if (typeof selected !== "string" || selected.length === 0) return;
+
+        const res = await api.exportCollectionZip({
+          collectionId: collection.id,
+          outputZipPath: selected,
+        });
+        pushToast(
+          `Exported "${collection.name}" (${res.includedFiles} files · ${formatBytes(res.totalBytes)})`,
+          "success"
+        );
+      } catch (err) {
+        pushToast(`ZIP export failed: ${getErrorMessage(err)}`, "error");
+      }
+    },
+    [pushToast]
   );
 
   const handleCreateCollection = useCallback(
@@ -657,6 +541,7 @@ export default function App() {
             resetToAll ? { kind: "smart", key: "all" } : selection,
             searchQuery
           ),
+          refreshAllFonts(),
         ]);
       } catch (err) {
         pushToast(
@@ -665,7 +550,7 @@ export default function App() {
         );
       }
     },
-    [selection, searchQuery, pushToast, refreshMeta, refreshFonts]
+    [selection, searchQuery, pushToast, refreshMeta, refreshFonts, refreshAllFonts]
   );
 
   const handleToggleCollectionMembership = useCallback(
@@ -676,7 +561,20 @@ export default function App() {
         } else {
           await api.addFontsToCollection(collectionId, [fontId]);
         }
-        await Promise.all([refreshMeta(), refreshFonts(selection, searchQuery)]);
+        setInspectedFontCache((prev) => {
+          if (!prev || prev.id !== fontId) return prev;
+          const nextIds = member
+            ? prev.collectionIds.filter((id) => id !== collectionId)
+            : prev.collectionIds.includes(collectionId)
+              ? prev.collectionIds
+              : [...prev.collectionIds, collectionId];
+          return { ...prev, collectionIds: nextIds };
+        });
+        await Promise.all([
+          refreshMeta(),
+          refreshFonts(selection, searchQuery),
+          refreshAllFonts(),
+        ]);
       } catch (err) {
         pushToast(
           `Collection update failed: ${getErrorMessage(err)}`,
@@ -684,7 +582,7 @@ export default function App() {
         );
       }
     },
-    [pushToast, refreshMeta, refreshFonts, selection, searchQuery]
+    [pushToast, refreshMeta, refreshFonts, refreshAllFonts, selection, searchQuery]
   );
 
   const handleCreateSandbox = useCallback(
@@ -829,6 +727,7 @@ export default function App() {
         onRescanFolders={(id) => void handleRescanFolders(id)}
         onCreateCollection={handleCreateCollection}
         onDeleteCollection={handleDeleteCollection}
+        onExportCollectionZip={(col) => void handleExportCollectionZip(col)}
         onCreateSandbox={handleCreateSandbox}
       />
 
@@ -887,7 +786,10 @@ export default function App() {
                 onToggleSandboxKeep={(fontId, kept) =>
                   void handleToggleSandboxKeep(fontId, kept)
                 }
-                onInspect={(font) => setInspectedFontId(font.id)}
+                onInspect={(font) => {
+                  setInspectedFontId(font.id);
+                  setInspectedFontCache(font);
+                }}
                 onAddToSandbox={(sessionId, fontId) =>
                   void handleAddToSandbox(sessionId, fontId)
                 }
@@ -900,11 +802,17 @@ export default function App() {
               />
 
               {inspectedFont && (
-                <InspectorStubDrawer
+                <FontInspectorDrawer
                   font={inspectedFont}
+                  collections={collections}
                   onClose={() => setInspectedFontId(null)}
                   onToggleActive={(font) => void handleToggleActive(font)}
                   onTogglePin={(font) => void handleTogglePin(font)}
+                  onToggleCollectionMembership={(colId, fontId, member) =>
+                    void handleToggleCollectionMembership(colId, fontId, member)
+                  }
+                  onFontUpdated={handleFontUpdated}
+                  onNotify={pushToast}
                 />
               )}
             </div>
@@ -912,18 +820,19 @@ export default function App() {
         )}
 
         {activeTab === "pairing" && (
-          <Phase2Placeholder
-            title="Font Pairing Studio"
-            description="Side-by-side headline and body pairing canvas with live script switching arrives in Phase 2."
-            icon={<Columns2 className="h-5 w-5" />}
+          <PairingView
+            fonts={allFonts.length > 0 ? allFonts : fonts}
+            onLibraryMutated={handleLibraryMutated}
+            onNotify={pushToast}
           />
         )}
 
         {activeTab === "tools" && (
-          <Phase2Placeholder
-            title="Typography Power Tools"
-            description="Format conversion (OTF/TTF/WOFF2), SVG glyph injection, Google Fonts browser, and collection ZIP exports arrive in Phase 2."
-            icon={<Wrench className="h-5 w-5" />}
+          <ToolsView
+            fonts={allFonts.length > 0 ? allFonts : fonts}
+            collections={collections}
+            onLibraryMutated={handleLibraryMutated}
+            onNotify={pushToast}
           />
         )}
 
