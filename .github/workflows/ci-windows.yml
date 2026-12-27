@@ -54,10 +54,24 @@ jobs:
           }
 
       - name: Gate 1 — Rust cargo check
-        run: cargo check --manifest-path src-tauri/Cargo.toml
+        shell: pwsh
+        run: |
+          cargo check --manifest-path src-tauri/Cargo.toml 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\cargo_check.log"
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content "$env:RUNNER_TEMP\cargo_check.log" -Tail 60) -join " | "
+            Write-Host "::error title=cargo_check_failed::$($tail.Replace('%','%25'))"
+            exit 1
+          }
 
       - name: Gate 1 — Rust unit & live Win32 activation tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml -- --nocapture
+        shell: pwsh
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml -- --nocapture 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\cargo_gate1.log"
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content "$env:RUNNER_TEMP\cargo_gate1.log" -Tail 60) -join " | "
+            Write-Host "::error title=cargo_gate1_failed::$($tail.Replace('%','%25'))"
+            exit 1
+          }
 
   gate2-and-release:
     name: Gate 2 — Sidecar Tests, E2E & Portable Release
