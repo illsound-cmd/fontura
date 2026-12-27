@@ -849,7 +849,7 @@ mod platform {
                 None,
                 None,
                 None,
-                Some(&mut sd),
+                &mut sd,
             )
         };
 
