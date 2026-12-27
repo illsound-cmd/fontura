@@ -1,0 +1,14 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/binaries/*.exe
+sidecar/build/
+sidecar/dist/
+sidecar/*.spec
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db
