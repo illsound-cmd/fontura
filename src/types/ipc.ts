@@ -255,3 +255,64 @@ export interface OnnxClassifyResult {
   confidence: number | null;
   message: string;
 }
+
+export type SystemFontScope = "system" | "user";
+
+export interface SystemFontEntry {
+  id: string;
+  filePath: string;
+  fileName: string;
+  fileExt: string;
+  fileSize: number;
+  installedAt: number;
+  faceIndex: number;
+  familyName: string;
+  subfamilyName: string;
+  fullName: string;
+  weight: number;
+  width: number;
+  isItalic: boolean;
+  isVariable: boolean;
+  variableAxes: VariableAxis[];
+  glyphCount: number;
+  scope: SystemFontScope;
+  registryValueName: string | null;
+  isProtectedOs: boolean;
+  protectionReason: string | null;
+}
+
+export interface SystemFontsReport {
+  entries: SystemFontEntry[];
+  totalFiles: number;
+  totalBytes: number;
+  variableCount: number;
+  userInstalledCount: number;
+  protectedCount: number;
+  durationMs: number;
+}
+
+export interface UninstallSystemFontsRequest {
+  filePaths: string[];
+  moveToDir?: string | null;
+  scheduleRebootOnLock: boolean;
+}
+
+export interface UninstallFontOutcome {
+  filePath: string;
+  fileName: string;
+  status: string;
+  movedToPath: string | null;
+  registryRemoved: boolean;
+  error: string | null;
+}
+
+export interface UninstallSystemFontsResult {
+  removedCount: number;
+  scheduledRebootCount: number;
+  failedCount: number;
+  freedBytes: number;
+  broadcastSent: boolean;
+  usedElevation: boolean;
+  outcomes: UninstallFontOutcome[];
+}
+

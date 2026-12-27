@@ -4,6 +4,7 @@ import {
   Check,
   Eye,
   FlaskConical,
+  FolderOpen,
   FolderPlus,
   Loader2,
   Pin,
@@ -40,6 +41,7 @@ interface FontListProps {
   onTogglePin: (font: FontRecord) => void;
   onToggleSandboxKeep: (fontId: string, kept: boolean) => void;
   onInspect: (font: FontRecord) => void;
+  onRevealInExplorer: (filePath: string) => void;
   onAddToSandbox: (sessionId: string, fontId: string) => void;
   onCreateSandboxWithFont: (font: FontRecord) => void;
   onToggleCollectionMembership: (
@@ -66,6 +68,7 @@ interface FontRowProps {
   onTogglePin: (font: FontRecord) => void;
   onToggleSandboxKeep: (fontId: string, kept: boolean) => void;
   onInspect: (font: FontRecord) => void;
+  onRevealInExplorer: (filePath: string) => void;
   onAddToSandbox: (sessionId: string, fontId: string) => void;
   onCreateSandboxWithFont: (font: FontRecord) => void;
   onToggleCollectionMembership: (
@@ -92,6 +95,7 @@ const FontRow = memo(function FontRow({
   onTogglePin,
   onToggleSandboxKeep,
   onInspect,
+  onRevealInExplorer,
   onAddToSandbox,
   onCreateSandboxWithFont,
   onToggleCollectionMembership,
@@ -296,6 +300,16 @@ const FontRow = memo(function FontRow({
             <Eye className="h-3 w-3" />
           </button>
 
+          <button
+            type="button"
+            onClick={() => onRevealInExplorer(font.filePath)}
+            className="flex h-6 w-6 items-center justify-center rounded-sm border border-transparent text-muted transition-colors hover:border-border hover:bg-hover hover:text-ink"
+            title="Open in Explorer"
+            aria-label={`Open ${font.fileName} in Explorer`}
+          >
+            <FolderOpen className="h-3 w-3" />
+          </button>
+
           {/* Add to Sandbox Popover */}
           <div className="relative">
             <button
@@ -454,6 +468,7 @@ export function FontList({
   onTogglePin,
   onToggleSandboxKeep,
   onInspect,
+  onRevealInExplorer,
   onAddToSandbox,
   onCreateSandboxWithFont,
   onToggleCollectionMembership,
@@ -612,6 +627,7 @@ export function FontList({
                 onTogglePin={onTogglePin}
                 onToggleSandboxKeep={onToggleSandboxKeep}
                 onInspect={onInspect}
+                onRevealInExplorer={onRevealInExplorer}
                 onAddToSandbox={onAddToSandbox}
                 onCreateSandboxWithFont={onCreateSandboxWithFont}
                 onToggleCollectionMembership={onToggleCollectionMembership}

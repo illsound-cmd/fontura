@@ -10,6 +10,7 @@ import {
   AlignLeft,
   AlignRight,
   Columns2,
+  FolderOpen,
   Loader2,
   Power,
   RotateCcw,
@@ -175,12 +176,14 @@ function AutoTextarea({
 interface PairingViewProps {
   fonts: FontRecord[];
   onLibraryMutated: () => Promise<void>;
+  onRevealInExplorer: (filePath: string) => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
 
 export function PairingView({
   fonts,
   onLibraryMutated,
+  onRevealInExplorer,
   onNotify,
 }: PairingViewProps) {
   const [layout, setLayout] = useState<PairingLayout>("stacked");
@@ -468,9 +471,22 @@ export function PairingView({
               {font ? `${font.familyName} — ${font.subfamilyName}` : "Unassigned"}
             </span>
           </div>
-          <span className="font-mono text-[9px] tabular-nums opacity-70">
-            {slots[key].size}px / {slots[key].lineHeight.toFixed(2)}
-          </span>
+          <div className="flex items-center gap-2">
+            {font && (
+              <button
+                type="button"
+                onClick={() => onRevealInExplorer(font.filePath)}
+                className="flex h-5 w-5 items-center justify-center rounded-sm text-dim transition-colors hover:bg-hover hover:text-ink"
+                title="Open in Explorer"
+                aria-label={`Open ${font.fileName} in Explorer`}
+              >
+                <FolderOpen className="h-3 w-3" />
+              </button>
+            )}
+            <span className="font-mono text-[9px] tabular-nums opacity-70">
+              {slots[key].size}px / {slots[key].lineHeight.toFixed(2)}
+            </span>
+          </div>
         </div>
         <AutoTextarea
           value={slots[key].text}

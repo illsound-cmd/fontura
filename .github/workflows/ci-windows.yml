@@ -221,20 +221,21 @@ jobs:
           name: Fontura-NSIS-Installer-Win64
           path: src-tauri/target/release/bundle/nsis/*.exe
 
-      - name: Publish GitHub Release v1.0.0
+      - name: Publish GitHub Release
         if: steps.check_sidecar.outputs.exists == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v1.0.0"
+          $ver = (Get-Content "package.json" -Raw | ConvertFrom-Json).version
+          $tag = "v$ver"
           $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -ExpandProperty FullName
           $assets = @("dist/Fontura-Portable-Win64.zip") + $nsis
           $exists = gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $assets --clobber
           } else {
-            gh release create $tag $assets --target "${{ github.sha }}" --title "Fontura v1.0.0 (Windows 64-bit)" --notes "Automated Gate 1 + Gate 2 verified build of Fontura for Windows 10/11 (64-bit). Includes standalone portable bundle (fontura.exe + fontura-sidecar.exe) and NSIS installer."
+            gh release create $tag $assets --target "${{ github.sha }}" --title "Fontura $tag (Windows 64-bit)" --notes "Automated Gate 1 + Gate 2 verified build of Fontura $tag for Windows 10/11 (64-bit). Includes Windows Fonts Manager (C:\Windows\Fonts + HKCU User Fonts cleaner, Variable/Size/Weight sorting, Move to Library & Remove, single-UAC batch uninstall), Reveal in Explorer across previews/inspector/pairing, standalone portable bundle (fontura.exe + fontura-sidecar.exe), and NSIS installer."
           }
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error title=release_failed::gh release failed with exit code $LASTEXITCODE"

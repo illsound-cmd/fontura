@@ -12,6 +12,11 @@ use crate::core::sandbox::{
     start_sandbox_session as core_start_sandbox_session,
     toggle_sandbox_keep as core_toggle_sandbox_keep,
 };
+use crate::core::system_fonts::{
+    classify_installed_font_scope, reveal_in_explorer as core_reveal_in_explorer,
+    scan_system_fonts as core_scan_system_fonts,
+    uninstall_system_fonts as core_uninstall_system_fonts,
+};
 use crate::core::watcher::FolderWatcher;
 use crate::core::win32_fonts::{FontActivator, Win32FontManager};
 use crate::core::AppState;
@@ -21,7 +26,8 @@ use crate::ipc_types::{
     ActivationBatchResult, AppSettings, CleanSlateResult, CollectionRecord, ConvertRequest,
     ConvertResult, FontActionError, FontFilterQuery, FontRecord, GlyphPage, GoogleFontEntry,
     LibraryStats, OnnxClassifyResult, SandboxCommitResult, SandboxSession, ScanReport,
-    SvgInjectRequest, SvgInjectResult, WatchedFolderNode, ZipExportRequest, ZipExportResult,
+    SvgInjectRequest, SvgInjectResult, SystemFontsReport, UninstallSystemFontsRequest,
+    UninstallSystemFontsResult, WatchedFolderNode, ZipExportRequest, ZipExportResult,
 };
 use crate::parser::{extract_glyph_page, scan_directory};
 use crate::sidecar::converter::convert_fonts as sidecar_convert_fonts;
@@ -642,6 +648,71 @@ async fn classify_font_visual(
     run_blocking(move || sidecar_classify_font_visual(&db, &font_id)).await
 }
 
+// ============================================================================
+// v1.1.0 — Explorer Integration & Windows Fonts Manager Commands
+// ============================================================================
+
+#[tauri::command]
+async fn reveal_in_explorer(file_path: String) -> Result<(), String> {
+    run_blocking(move || core_reveal_in_explorer(&file_path)).await
+}
+
+#[tauri::command]
+async fn scan_system_fonts() -> Result<SystemFontsReport, String> {
+    run_blocking(core_scan_system_fonts).await
+}
+
+#[tauri::command]
+async fn uninstall_system_fonts(
+    app_handle: AppHandle,
+    state: State<'_, AppState>,
+    request: UninstallSystemFontsRequest,
+) -> Result<UninstallSystemFontsResult, String> {
+    let has_move_dir = request
+        .move_to_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .is_some();
+    let res = run_blocking(move || core_uninstall_system_fonts(request)).await?;
+
+    if has_move_dir
+        && res
+            .outcomes
+            .iter()
+            .any(|o| o.moved_to_path.is_some())
+    {
+        let db = Arc::clone(&state.db);
+        let font_manager = Arc::clone(&state.font_manager);
+        let _ = run_blocking(move || {
+            if let Ok(folders) = db.list_watched_folders() {
+                for folder in folders {
+                    let _ = rescan_single_folder(&db, font_manager.as_ref(), &folder.id, &folder.path);
+                }
+            }
+            Ok(())
+        })
+        .await;
+        use tauri::Emitter;
+        let _ = app_handle.emit("fontura://library-updated", ());
+    }
+
+    Ok(res)
+}
+
+#[tauri::command]
+async fn get_system_font_bytes(file_path: String) -> Result<IpcResponse, String> {
+    let bytes = run_blocking(move || {
+        let p = Path::new(&file_path);
+        if classify_installed_font_scope(p).is_none() {
+            return Err("Refused: path is outside Windows Fonts directories".to_string());
+        }
+        std::fs::read(p).map_err(|e| format!("Failed to read system font file: {e}"))
+    })
+    .await?;
+    Ok(IpcResponse::new(bytes))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
@@ -828,6 +899,10 @@ pub fn run() {
             install_google_font,
             export_collection_zip,
             classify_font_visual,
+            reveal_in_explorer,
+            scan_system_fonts,
+            uninstall_system_fonts,
+            get_system_font_bytes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fontura");

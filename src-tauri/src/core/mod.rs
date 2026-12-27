@@ -1,5 +1,6 @@
 pub mod clean_slate;
 pub mod sandbox;
+pub mod system_fonts;
 pub mod watcher;
 pub mod win32_fonts;
 

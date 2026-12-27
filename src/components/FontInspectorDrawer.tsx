@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  FolderOpen,
   Loader2,
   Pin,
   Plus,
@@ -125,6 +126,7 @@ interface FontInspectorDrawerProps {
     member: boolean
   ) => void;
   onFontUpdated: (updated: FontRecord) => void;
+  onRevealInExplorer: (filePath: string) => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
 
@@ -136,6 +138,7 @@ export function FontInspectorDrawer({
   onTogglePin,
   onToggleCollectionMembership,
   onFontUpdated,
+  onRevealInExplorer,
   onNotify,
 }: FontInspectorDrawerProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>("overview");
@@ -497,6 +500,17 @@ export function FontInspectorDrawer({
             <Pin className="h-3 w-3" />
           </button>
 
+          {/* Open in Explorer */}
+          <button
+            type="button"
+            onClick={() => onRevealInExplorer(font.filePath)}
+            className="flex h-6 w-6 items-center justify-center rounded-sm border border-border bg-surface text-muted transition-colors hover:bg-hover hover:text-ink"
+            title="Open in Explorer"
+            aria-label={`Open ${font.fileName} in Explorer`}
+          >
+            <FolderOpen className="h-3 w-3" />
+          </button>
+
           {/* Close */}
           <button
             type="button"
@@ -811,18 +825,29 @@ export function FontInspectorDrawer({
                 <span className="text-[9px] font-medium uppercase tracking-[0.18em] text-dim">
                   File Path
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyPath()}
-                  className="flex h-6 items-center gap-1 rounded-sm border border-border bg-surface px-2 text-[10px] text-muted transition-colors hover:bg-hover hover:text-ink"
-                >
-                  {pathCopied ? (
-                    <Check className="h-3 w-3 text-ink" />
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                  <span>{pathCopied ? "Copied" : "Copy Path"}</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onRevealInExplorer(font.filePath)}
+                    className="flex h-6 items-center gap-1 rounded-sm border border-border bg-surface px-2 text-[10px] text-muted transition-colors hover:bg-hover hover:text-ink"
+                    title="Open in Explorer"
+                  >
+                    <FolderOpen className="h-3 w-3" />
+                    <span>Explorer</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPath()}
+                    className="flex h-6 items-center gap-1 rounded-sm border border-border bg-surface px-2 text-[10px] text-muted transition-colors hover:bg-hover hover:text-ink"
+                  >
+                    {pathCopied ? (
+                      <Check className="h-3 w-3 text-ink" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{pathCopied ? "Copied" : "Copy Path"}</span>
+                  </button>
+                </div>
               </div>
               <div className="break-all rounded-sm border border-border bg-canvas p-2.5 font-mono text-[10px] leading-relaxed text-muted">
                 {font.filePath}

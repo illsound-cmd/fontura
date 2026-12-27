@@ -17,6 +17,7 @@ import {
 import { ToastStack, type ToastItem, type ToastTone } from "./components/Toast";
 import { ToolsView } from "./components/ToolsView";
 import { SCRIPT_PRESETS, TopControlBar } from "./components/TopControlBar";
+import { WindowsFontsView } from "./components/WindowsFontsView";
 import type {
   AppSettings,
   CollectionRecord,
@@ -485,6 +486,17 @@ export default function App() {
     ]);
   }, [refreshMeta, refreshFonts, refreshAllFonts, selection, searchQuery]);
 
+  const handleRevealInExplorer = useCallback(
+    async (filePath: string) => {
+      try {
+        await api.revealInExplorer(filePath);
+      } catch (err) {
+        pushToast(`Failed to open Explorer: ${getErrorMessage(err)}`, "error");
+      }
+    },
+    [pushToast]
+  );
+
   const handleExportCollectionZip = useCallback(
     async (collection: CollectionRecord) => {
       try {
@@ -790,6 +802,9 @@ export default function App() {
                   setInspectedFontId(font.id);
                   setInspectedFontCache(font);
                 }}
+                onRevealInExplorer={(filePath) =>
+                  void handleRevealInExplorer(filePath)
+                }
                 onAddToSandbox={(sessionId, fontId) =>
                   void handleAddToSandbox(sessionId, fontId)
                 }
@@ -812,6 +827,9 @@ export default function App() {
                     void handleToggleCollectionMembership(colId, fontId, member)
                   }
                   onFontUpdated={handleFontUpdated}
+                  onRevealInExplorer={(filePath) =>
+                    void handleRevealInExplorer(filePath)
+                  }
                   onNotify={pushToast}
                 />
               )}
@@ -819,10 +837,20 @@ export default function App() {
           </>
         )}
 
+        {activeTab === "system" && (
+          <WindowsFontsView
+            onNotify={pushToast}
+            onLibraryMutated={handleLibraryMutated}
+          />
+        )}
+
         {activeTab === "pairing" && (
           <PairingView
             fonts={allFonts.length > 0 ? allFonts : fonts}
             onLibraryMutated={handleLibraryMutated}
+            onRevealInExplorer={(filePath) =>
+              void handleRevealInExplorer(filePath)
+            }
             onNotify={pushToast}
           />
         )}

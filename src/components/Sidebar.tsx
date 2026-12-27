@@ -8,6 +8,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  HardDrive,
   Layers,
   Pin,
   Plus,
@@ -29,7 +30,7 @@ import type {
   WatchedFolderNode,
 } from "../types/ipc";
 
-export type NavTab = "library" | "pairing" | "tools" | "settings";
+export type NavTab = "library" | "system" | "pairing" | "tools" | "settings";
 
 export type LibrarySelection =
   | { kind: "smart"; key: SmartCollectionKey }
@@ -303,6 +304,11 @@ export function Sidebar({
   const navTabs: { id: NavTab; label: string; icon: JSX.Element }[] = [
     { id: "library", label: "Library", icon: <Type className="h-3.5 w-3.5" /> },
     {
+      id: "system",
+      label: "System",
+      icon: <HardDrive className="h-3.5 w-3.5" />,
+    },
+    {
       id: "pairing",
       label: "Pairing",
       icon: <Columns2 className="h-3.5 w-3.5" />,
@@ -358,6 +364,21 @@ export function Sidebar({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => onSelectTab("system")}
+              className={`mt-1 flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-xs transition-colors ${
+                activeTab === "system"
+                  ? "btn-inverted font-medium"
+                  : "text-muted hover:bg-hover hover:text-ink"
+              }`}
+            >
+              <HardDrive className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              <span className="truncate">Windows Fonts</span>
+              <span className="ml-auto font-mono text-[9px] uppercase tracking-wider opacity-60">
+                OS
+              </span>
+            </button>
           </div>
         </section>
 
@@ -836,7 +857,7 @@ export function Sidebar({
       </div>
 
       {/* Bottom Navigation Bar */}
-      <nav className="grid shrink-0 grid-cols-4 border-t border-border bg-surface">
+      <nav className="grid shrink-0 grid-cols-5 border-t border-border bg-surface">
         {navTabs.map((tab) => {
           const active = activeTab === tab.id;
           return (

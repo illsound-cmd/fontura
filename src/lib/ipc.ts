@@ -17,6 +17,9 @@ import type {
   ScanReport,
   SvgInjectRequest,
   SvgInjectResult,
+  SystemFontsReport,
+  UninstallSystemFontsRequest,
+  UninstallSystemFontsResult,
   WatchedFolderNode,
   ZipExportRequest,
   ZipExportResult,
@@ -116,4 +119,13 @@ export const api = {
     invoke<ZipExportResult>("export_collection_zip", { request }),
   classifyFontVisual: (fontId: string) =>
     invoke<OnnxClassifyResult>("classify_font_visual", { fontId }),
+
+  // v1.1.0 — Explorer & Windows Fonts Manager
+  revealInExplorer: (filePath: string) =>
+    invoke<void>("reveal_in_explorer", { filePath }),
+  scanSystemFonts: () => invoke<SystemFontsReport>("scan_system_fonts"),
+  uninstallSystemFonts: (request: UninstallSystemFontsRequest) =>
+    invoke<UninstallSystemFontsResult>("uninstall_system_fonts", { request }),
+  getSystemFontBytes: (filePath: string) =>
+    invoke<ArrayBuffer>("get_system_font_bytes", { filePath }),
 };

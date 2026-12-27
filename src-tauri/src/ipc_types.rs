@@ -370,3 +370,83 @@ pub struct OnnxClassifyResult {
     pub confidence: Option<f32>,
     pub message: String,
 }
+
+// ============================================================================
+// v1.1.0 — Windows Fonts Manager & Explorer Integration
+// ============================================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SystemFontScope {
+    System,
+    User,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemFontEntry {
+    pub id: String,
+    pub file_path: String,
+    pub file_name: String,
+    pub file_ext: String,
+    pub file_size: u64,
+    pub installed_at: i64,
+    pub face_index: u32,
+    pub family_name: String,
+    pub subfamily_name: String,
+    pub full_name: String,
+    pub weight: u16,
+    pub width: u16,
+    pub is_italic: bool,
+    pub is_variable: bool,
+    pub variable_axes: Vec<VariableAxis>,
+    pub glyph_count: u32,
+    pub scope: SystemFontScope,
+    pub registry_value_name: Option<String>,
+    pub is_protected_os: bool,
+    pub protection_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemFontsReport {
+    pub entries: Vec<SystemFontEntry>,
+    pub total_files: usize,
+    pub total_bytes: u64,
+    pub variable_count: usize,
+    pub user_installed_count: usize,
+    pub protected_count: usize,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallSystemFontsRequest {
+    pub file_paths: Vec<String>,
+    pub move_to_dir: Option<String>,
+    pub schedule_reboot_on_lock: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallFontOutcome {
+    pub file_path: String,
+    pub file_name: String,
+    pub status: String,
+    pub moved_to_path: Option<String>,
+    pub registry_removed: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallSystemFontsResult {
+    pub removed_count: usize,
+    pub scheduled_reboot_count: usize,
+    pub failed_count: usize,
+    pub freed_bytes: u64,
+    pub broadcast_sent: bool,
+    pub used_elevation: bool,
+    pub outcomes: Vec<UninstallFontOutcome>,
+}
+
